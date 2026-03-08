@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Budget Tracker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f2f4f8;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: white;
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .container { max-width: 680px; margin: 0 auto; padding: 1rem 1rem 3rem; }
+
+    /* Summary cards */
+    .cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 0.75rem;
+      margin: 1rem 0;
+    }
+    .card {
+      background: white;
+      border-radius: 14px;
+      padding: 0.9rem 1rem;
+      text-align: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    }
+    .card .label { font-size: 0.72rem; color: #888; text-transform: uppercase; letter-spacing: 0.05em; }
+    .card .value { font-size: 1.3rem; font-weight: 700; margin-top: 0.2rem; }
+    .card.income .value { color: #16a34a; }
+    .card.expense .value { color: #dc2626; }
+    .card.balance .value { color: {% if balance >= 0 %}#2563eb{% else %}#dc2626{% endif %}; }
+
+    /* Add transaction form */
+    .form-box {
+      background: white;
+      border-radius: 16px;
+      padding: 1.1rem 1.25rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+      margin-bottom: 1rem;
+    }
+    .form-box h2 { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.85rem; color: #444; }
+
+    .type-toggle {
+      display: flex;
+      background: #f2f4f8;
+      border-radius: 10px;
+      padding: 3px;
+      margin-bottom: 0.8rem;
+    }
+    .type-toggle label {
+      flex: 1;
+      text-align: center;
+      padding: 0.45rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      color: #888;
+    }
+    .type-toggle input[type=radio] { display: none; }
+    .type-toggle input[value=income]:checked + label { background: #16a34a; color: white; }
+    .type-toggle input[value=expense]:checked + label { background: #dc2626; color: white; }
+
+    .form-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+    .form-row input, .form-row select {
+      flex: 1;
+      min-width: 120px;
+      padding: 0.6rem 0.8rem;
+      border: 1.5px solid #e2e6ea;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      background: #fafafa;
+      color: #1a1a2e;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .form-row input:focus, .form-row select:focus { border-color: #2563eb; background: white; }
+    .btn-add {
+      width: 100%;
+      margin-top: 0.7rem;
+      padding: 0.7rem;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-add:active { background: #1d4ed8; }
+
+    /* Filters */
+    .filter-box {
+      background: white;
+      border-radius: 16px;
+      padding: 0.9rem 1.25rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+      margin-bottom: 1rem;
+    }
+    .filter-box h2 { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.7rem; color: #444; }
+    .filter-row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+    .filter-row input, .filter-row select {
+      flex: 1;
+      min-width: 110px;
+      padding: 0.5rem 0.7rem;
+      border: 1.5px solid #e2e6ea;
+      border-radius: 9px;
+      font-size: 0.88rem;
+      background: #fafafa;
+      color: #1a1a2e;
+      outline: none;
+    }
+    .filter-row input:focus, .filter-row select:focus { border-color: #2563eb; }
+    .btn-filter {
+      padding: 0.5rem 1rem;
+      background: #1a1a2e;
+      color: white;
+      border: none;
+      border-radius: 9px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-clear {
+      padding: 0.5rem 0.8rem;
+      background: none;
+      color: #888;
+      border: 1.5px solid #e2e6ea;
+      border-radius: 9px;
+      font-size: 0.88rem;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    /* Transaction list */
+    .section-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin: 1.2rem 0 0.5rem;
+    }
+
+    .tx-list { display: flex; flex-direction: column; gap: 0.5rem; }
+
+    .tx {
+      background: white;
+      border-radius: 14px;
+      padding: 0.75rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,.05);
+    }
+    .tx-icon {
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+    .tx-icon.income { background: #dcfce7; }
+    .tx-icon.expense { background: #fee2e2; }
+
+    .tx-info { flex: 1; min-width: 0; }
+    .tx-desc {
+      font-weight: 600;
+      font-size: 0.95rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tx-meta { font-size: 0.75rem; color: #999; margin-top: 1px; }
+
+    .tx-amount {
+      font-weight: 700;
+      font-size: 1rem;
+      white-space: nowrap;
+    }
+    .tx-amount.income { color: #16a34a; }
+    .tx-amount.expense { color: #dc2626; }
+
+    .tx-actions { display: flex; gap: 0.4rem; }
+    .btn-icon {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 1rem;
+      padding: 0.3rem;
+      border-radius: 8px;
+      color: #aaa;
+      transition: color 0.15s, background 0.15s;
+    }
+    .btn-icon:hover { background: #f2f4f8; color: #555; }
+
+    /* Edit modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 100;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: white;
+      border-radius: 20px 20px 0 0;
+      padding: 1.5rem 1.25rem 2rem;
+      width: 100%;
+      max-width: 680px;
+    }
+    .modal h3 { font-size: 1rem; font-weight: 700; margin-bottom: 1rem; }
+    .modal .form-row { margin-bottom: 0.6rem; }
+    .modal-btns { display: flex; gap: 0.6rem; margin-top: 1rem; }
+    .btn-save {
+      flex: 1; padding: 0.7rem;
+      background: #2563eb; color: white;
+      border: none; border-radius: 10px;
+      font-size: 0.95rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-cancel {
+      flex: 1; padding: 0.7rem;
+      background: #f2f4f8; color: #555;
+      border: none; border-radius: 10px;
+      font-size: 0.95rem; font-weight: 600; cursor: pointer;
+    }
+
+    /* Category breakdown */
+    .cat-box {
+      background: white;
+      border-radius: 16px;
+      padding: 1rem 1.25rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+      margin-top: 1.2rem;
+    }
+    .cat-box h2 { font-size: 0.85rem; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.75rem; }
+    .cat-row { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; }
+    .cat-label { width: 110px; font-size: 0.85rem; color: #444; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cat-bar-wrap { flex: 1; background: #f2f4f8; border-radius: 99px; height: 8px; }
+    .cat-bar { height: 8px; border-radius: 99px; background: #2563eb; }
+    .cat-amount { font-size: 0.82rem; color: #888; white-space: nowrap; }
+
+    .empty {
+      text-align: center;
+      color: #aaa;
+      padding: 2rem 1rem;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>💰 Budget Tracker</header>
+
+<div class="container">
+
+  <!-- Summary cards -->
+  <div class="cards">
+    <div class="card income">
+      <div class="label">Income</div>
+      <div class="value">${{ "%.0f"|format(total_income) }}</div>
+    </div>
+    <div class="card expense">
+      <div class="label">Expenses</div>
+      <div class="value">${{ "%.0f"|format(total_expenses) }}</div>
+    </div>
+    <div class="card balance">
+      <div class="label">Balance</div>
+      <div class="value">{{ "-" if balance < 0 else "" }}${{ "%.0f"|format(balance|abs) }}</div>
+    </div>
+  </div>
+
+  <!-- Add transaction -->
+  <div class="form-box">
+    <h2>Add Transaction</h2>
+    <form method="POST" action="/add">
+      <div class="type-toggle">
+        <input type="radio" name="type" id="t-income" value="income" checked />
+        <label for="t-income">+ Income</label>
+        <input type="radio" name="type" id="t-expense" value="expense" />
+        <label for="t-expense">− Expense</label>
+      </div>
+      <div class="form-row">
+        <input type="text" name="description" placeholder="Description (e.g. Rent)" required />
+        <input type="number" name="amount" placeholder="Amount" step="0.01" min="0.01" required />
+      </div>
+      <div class="form-row" style="margin-top:0.6rem">
+        <input type="text" name="category" placeholder="Category (e.g. Food, Housing)" />
+      </div>
+      <button class="btn-add" type="submit">Add</button>
+    </form>
+  </div>
+
+  <!-- Filters -->
+  <div class="filter-box">
+    <h2>Filter</h2>
+    <form method="GET" action="/">
+      <div class="filter-row">
+        <input type="text" name="search" placeholder="Search…" value="{{ filters.search }}" />
+        <input type="month" name="month" value="{{ filters.month }}" />
+        <select name="category">
+          <option value="">All categories</option>
+          {% for cat in all_categories %}
+            <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+        <select name="type">
+          <option value="">All types</option>
+          <option value="income" {% if filters.type == 'income' %}selected{% endif %}>Income</option>
+          <option value="expense" {% if filters.type == 'expense' %}selected{% endif %}>Expense</option>
+        </select>
+        <button class="btn-filter" type="submit">Filter</button>
+        <a class="btn-clear" href="/">Clear</a>
+      </div>
+    </form>
+  </div>
+
+  <!-- Transaction list -->
+  <div class="section-title">Transactions</div>
+
+  {% if transactions %}
+  <div class="tx-list">
+    {% for t in transactions %}
+    <div class="tx">
+      <div class="tx-icon {{ t.type }}">
+        {{ "💵" if t.type == "income" else "💸" }}
+      </div>
+      <div class="tx-info">
+        <div class="tx-desc">{{ t.description }}</div>
+        <div class="tx-meta">{{ t.date }} · {{ t.get("category", "") }}</div>
+      </div>
+      <div class="tx-amount {{ t.type }}">
+        {{ "+" if t.type == "income" else "−" }}${{ "%.2f"|format(t.amount) }}
+      </div>
+      <div class="tx-actions">
+        <button class="btn-icon" title="Edit"
+          onclick="openEdit({{ t.id }}, '{{ t.description|replace("'", "\\'") }}', {{ t.amount }}, '{{ t.get("category", "")|replace("'", "\\'") }}')">✏️</button>
+        <form method="POST" action="/delete/{{ t.id }}" onsubmit="return confirm('Delete this transaction?')">
+          <button class="btn-icon" type="submit" title="Delete">🗑️</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty">No transactions found.</div>
+  {% endif %}
+
+  <!-- Category breakdown -->
+  {% if categories %}
+  <div class="cat-box">
+    <h2>Spending by Category</h2>
+    {% set max_amount = categories[0][1] %}
+    {% for cat, amount in categories %}
+    <div class="cat-row">
+      <div class="cat-label">{{ cat }}</div>
+      <div class="cat-bar-wrap">
+        <div class="cat-bar" style="width: {{ (amount / max_amount * 100)|round }}%"></div>
+      </div>
+      <div class="cat-amount">${{ "%.2f"|format(amount) }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+</div><!-- /container -->
+
+<!-- Edit modal -->
+<div class="modal-backdrop" id="editModal">
+  <div class="modal">
+    <h3>Edit Transaction</h3>
+    <form method="POST" id="editForm" action="">
+      <div class="form-row">
+        <input type="text" name="description" id="edit-desc" placeholder="Description" />
+      </div>
+      <div class="form-row" style="margin-top:0.6rem">
+        <input type="number" name="amount" id="edit-amount" placeholder="Amount" step="0.01" min="0.01" />
+        <input type="text" name="category" id="edit-cat" placeholder="Category" />
+      </div>
+      <div class="modal-btns">
+        <button class="btn-cancel" type="button" onclick="closeEdit()">Cancel</button>
+        <button class="btn-save" type="submit">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openEdit(id, desc, amount, cat) {
+    document.getElementById('editForm').action = '/edit/' + id;
+    document.getElementById('edit-desc').value = desc;
+    document.getElementById('edit-amount').value = amount;
+    document.getElementById('edit-cat').value = cat;
+    document.getElementById('editModal').classList.add('open');
+  }
+  function closeEdit() {
+    document.getElementById('editModal').classList.remove('open');
+  }
+  document.getElementById('editModal').addEventListener('click', function(e) {
+    if (e.target === this) closeEdit();
+  });
+</script>
+
+</body>
+</html>
